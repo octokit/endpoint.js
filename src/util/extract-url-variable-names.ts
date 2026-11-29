@@ -1,7 +1,10 @@
 const urlVariableRegex = /\{[^{}}]+\}/g;
 
 function removeNonChars(variableName: string) {
-  return variableName.replace(/(?:^\W+)|(?:(?<!\W)\W+$)/g, "").split(/,/);
+  return variableName
+    .replace(/(?:^\W+)|(?:(?<!\W)\W+$)/g, "")
+    .split(/,/)
+    .map((name) => name.replace(/:\d+$/, ""));
 }
 
 export function extractUrlVariableNames(url: string) {
