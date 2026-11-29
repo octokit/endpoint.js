@@ -631,6 +631,85 @@ describe("endpoint()", () => {
     });
   });
 
+  describe("URI template prefix modifiers", () => {
+    it("does not append prefixed variables to a GET query", () => {
+      const options = endpoint("GET /prefix/{first:2}/{second:1}", {
+        first: "abcd",
+        second: "wxyz",
+        page: 2,
+      });
+      expect(options.url).toEqual("https://api.github.com/prefix/ab/w?page=2");
+    });
+
+    it("does not append prefixed variables to a HEAD query", () => {
+      const options = endpoint("HEAD /prefix/{value:2}", {
+        value: "abcd",
+        page: 2,
+      });
+      expect(options.url).toEqual("https://api.github.com/prefix/ab?page=2");
+    });
+
+    it("does not append a second value to a prefixed query expansion", () => {
+      const options = endpoint("GET /prefix{?value:2,other}", {
+        value: "abcd",
+        other: "extra",
+      });
+      expect(options.url).toEqual(
+        "https://api.github.com/prefix?value=ab&other=extra",
+      );
+    });
+
+    it("omits prefixed variables from a POST body", () => {
+      const options = endpoint("POST /prefix/{value:2}", {
+        value: "abcd",
+        description: "body content",
+      });
+      expect(options.url).toEqual("https://api.github.com/prefix/ab");
+      expect(options.body).toEqual({ description: "body content" });
+    });
+
+    it.each([
+      ["{value:1}", "%F0%9F%9A%80"],
+      ["{+value:1}", "%F0%9F%9A%80"],
+      ["{#value:1}", "#%F0%9F%9A%80"],
+      ["{.value:1}", ".%F0%9F%9A%80"],
+      ["{/value:1}", "/%F0%9F%9A%80"],
+      ["{;value:1}", ";value=%F0%9F%9A%80"],
+      ["{?value:1}", "?value=%F0%9F%9A%80"],
+      ["{&value:1}", "&value=%F0%9F%9A%80"],
+    ])("preserves a complete Unicode character in %s", (template, expanded) => {
+      const options = endpoint("GET /prefix" + template, {
+        value: "\uD83D\uDE80rest",
+      });
+      expect(options.url).toEqual("https://api.github.com/prefix" + expanded);
+    });
+
+    it.each([
+      { value: "\uD83D\uDE80ab", length: 2, prefix: "\uD83D\uDE80a" },
+      { value: "a\uD83D\uDE80b", length: 2, prefix: "a\uD83D\uDE80" },
+      {
+        value: "\uD83D\uDE80\uD83D\uDE80x",
+        length: 2,
+        prefix: "\uD83D\uDE80\uD83D\uDE80",
+      },
+      { value: "abcd", length: 2, prefix: "ab" },
+      { value: "\u00e9ab", length: 2, prefix: "\u00e9a" },
+      { value: "e\u0301x", length: 1, prefix: "e" },
+      { value: "\uD83D\uDE80ab", length: 10, prefix: "\uD83D\uDE80ab" },
+      { value: 1234, length: 2, prefix: "12" },
+      { value: 1234n, length: 2, prefix: "12" },
+      { value: true, length: 2, prefix: "tr" },
+    ])(
+      "counts code points in $value with prefix length $length",
+      ({ value, length, prefix }) => {
+        const options = endpoint(`GET /prefix/{value:${length}}`, { value });
+        expect(options.url).toEqual(
+          "https://api.github.com/prefix/" + encodeURIComponent(prefix),
+        );
+      },
+    );
+  });
+
   it("Undefined header value", () => {
     const options = endpoint({
       method: "GET",

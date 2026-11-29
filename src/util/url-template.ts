@@ -90,7 +90,14 @@ function getValues(
       value = value.toString();
 
       if (modifier && modifier !== "*") {
-        value = value.substring(0, parseInt(modifier, 10));
+        let remaining = parseInt(modifier, 10);
+        let prefixEnd = 0;
+        // RFC 6570 prefix lengths count Unicode code points.
+        for (const character of value) {
+          if (remaining-- === 0) break;
+          prefixEnd += character.length;
+        }
+        value = value.substring(0, prefixEnd);
       }
 
       result.push(
